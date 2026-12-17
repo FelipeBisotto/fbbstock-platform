@@ -1,0 +1,24 @@
+# RabbitMQ shared by the FbbStock services. Each service declares the queues it consumes on
+# startup; the broker only needs the default virtual host.
+
+name: fbbstock-messaging
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.4.2-management
+    hostname: rabbitmq
+    ports:
+      - "5672:5672" # AMQP
+      - "15672:15672" # management UI (guest / guest, local only)
+    volumes:
+      - ./enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  rabbitmq-data:
