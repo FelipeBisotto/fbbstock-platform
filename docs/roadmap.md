@@ -7,20 +7,26 @@ ends with working software, tests and docs.
 |---|---|---|---|
 | 1 | Study FbbStock end to end | The full flow of a stock movement can be explained, from the click to the database | in progress |
 | 2 | Shared observability stack, FbbStock instrumented | A request to FbbStock shows up as a trace in Grafana, with its logs and metrics | done |
-| 3 | Order & Checkout service | An order reserves stock, a failure releases it, duplicated messages change nothing, one trace crosses both services | planned |
+| 3 | Order & Checkout service | An order reserves stock, a failure releases it, duplicated messages change nothing, one trace crosses both services | done |
 | 4 | AI Service | The assistant answers and acts with approval, evals run in CI, cost and latency show in Grafana | planned |
 | 5 | Deploy | A public demo URL in each README, deployed by CI | planned |
 
 ## Phase 3: Order & Checkout
 
-- NestJS, PostgreSQL and RabbitMQ, in `order-checkout/`.
-- Transactional outbox for publishing, idempotent consumers keyed by message id, retries with
-  backoff and a dead letter queue.
+Done. See [order-checkout/README.md](../order-checkout/README.md),
+[ADR 0005](adr/0005-order-saga-with-choreography.md) and
+[ADR 0006](adr/0006-transactional-outbox-and-inbox.md).
+
+- NestJS, PostgreSQL and RabbitMQ, in `order-checkout/`; the inventory side is a worker inside
+  FbbStock (FbbStock [ADR 0009](https://github.com/FelipeBisotto/inventory-management-platform/blob/main/docs/adr/0009-inventory-worker-inside-the-monolith.md)).
+- Transactional outbox for publishing, an inbox keyed by message id, retries with a delay and a
+  dead letter queue, `Idempotency-Key` on order creation.
 - Saga with compensation: an order is confirmed only after the inventory reserves the stock;
-  otherwise it is cancelled and the customer sees why.
-- Trace context propagated through message headers, so one trace covers HTTP, the queue and both
-  databases.
-- Testcontainers integration tests and a k6 load test with p95 numbers in the README.
+  otherwise it is rejected with the reason. Cancelling gives the stock back.
+- Trace context propagated through message headers: one trace covers HTTP, the queue and both
+  databases. Order outcomes, time to confirm and queue depth are on the Grafana dashboard.
+- Unit tests and Testcontainers integration tests run in CI.
+- Follow-up: a k6 load test with p95 numbers in the README.
 
 ## Phase 4: AI Service
 
@@ -62,6 +68,4 @@ requirements of phase 4:
 ## Open questions
 
 - AI Service language: TypeScript (core stack) or Python (same as FbbStock).
-- Does FbbStock publish stock events itself, or does Order & Checkout call the inventory API and
-  publish on its behalf?
 - Deploy target: a single server or AWS with Terraform.
