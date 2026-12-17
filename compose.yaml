@@ -2,5 +2,6 @@
 # includes them, so `docker compose up -d` at the root starts everything that exists so far.
 include:
   - observability/compose.yaml
-  # order-checkout/compose.yaml  (phase 3)
+  - messaging/compose.yaml
+  - order-checkout/compose.yaml
   # ai-service/compose.yaml      (phase 4)
