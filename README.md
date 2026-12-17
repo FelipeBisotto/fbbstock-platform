@@ -3,6 +3,8 @@
 [![CI](https://github.com/FelipeBisotto/fbbstock-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/FelipeBisotto/fbbstock-platform/actions/workflows/ci.yml)
 ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-Collector-425CC7?logo=opentelemetry&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-Tempo%20%C2%B7%20Loki%20%C2%B7%20Prometheus-F46800?logo=grafana&logoColor=white)
+![NestJS](https://img.shields.io/badge/NestJS-12-E0234E?logo=nestjs&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-4.4-FF6600?logo=rabbitmq&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
 The services around [FbbStock](https://github.com/FelipeBisotto/inventory-management-platform), an
@@ -12,7 +14,7 @@ pieces that have a real reason to live apart from it:
 - **Observability**: one OpenTelemetry pipeline for every service, with traces, metrics and logs
   linked to each other in Grafana. *(ready)*
 - **Order & Checkout**: orders that reserve stock through RabbitMQ, with an outbox, idempotency
-  and a saga. *(planned)*
+  and a saga with compensation. *(ready)*
 - **AI Service**: an LLM assistant that uses the FbbStock API as tools, with evals and cost
   controls. *(planned)*
 
@@ -24,11 +26,12 @@ pieces that have a real reason to live apart from it:
 flowchart LR
     subgraph apps[Services]
         INV["FbbStock API<br/>(monolith, FastAPI)"]
-        ORD["Order & Checkout<br/>(NestJS, planned)"]
+        ORD["Order & Checkout<br/>(NestJS)"]
         AI["AI Service<br/>(LLM, planned)"]
     end
     AI -- "REST, user's token" --> INV
-    ORD <-- "RabbitMQ events" --> INV
+    ORD <-- "events" --> MQ[(RabbitMQ)]
+    MQ <-- "events" --> INV
 
     INV & ORD & AI -- "OTLP" --> COL[OpenTelemetry Collector]
     COL -- traces --> TEMPO[(Tempo)]
@@ -46,6 +49,13 @@ flowchart LR
 - In Grafana you can go from a latency spike (exemplar) to its trace, from a span to the logs
   written during it, and from a log line back to its trace.
 
+An order is a saga between Order & Checkout and FbbStock over RabbitMQ
+([ADR 0005](docs/adr/0005-order-saga-with-choreography.md)). Events leave through a transactional
+outbox and are applied once thanks to an inbox, with retries and a dead letter queue
+([ADR 0006](docs/adr/0006-transactional-outbox-and-inbox.md)). One trace follows the order from
+the HTTP request through the broker to the inventory and back. Details in
+[order-checkout/README.md](order-checkout/README.md).
+
 | Trace of a sale: HTTP request, row lock, stock update and ledger insert |
 |---|
 | ![Trace in Grafana](docs/images/grafana-trace.png) |
@@ -56,7 +66,7 @@ Requirements: Docker with Compose and `make`. Everything here is open source and
 free.
 
 ```bash
-make up      # starts the collector, Tempo, Prometheus, Loki and Grafana
+make up      # observability stack, RabbitMQ, Order & Checkout and its database
 make smoke   # sends a trace, a log and a metric and checks that each backend stores it
 ```
 
@@ -70,7 +80,8 @@ OTEL_ENABLED=true docker compose up --build -d db api web seed
 ```
 
 Its API exports to `host.docker.internal:4318` by default, which is this collector. Use the web app
-at http://localhost:8080 and watch the dashboard fill.
+at http://localhost:8080 and watch the dashboard fill. Add `--profile messaging` to also start the
+inventory worker, which answers the orders placed at http://localhost:3001/docs.
 
 | Service | URL |
 |---|---|
@@ -79,6 +90,8 @@ at http://localhost:8080 and watch the dashboard fill.
 | Prometheus | http://localhost:9090 |
 | Tempo API | http://localhost:3200 |
 | Loki API | http://localhost:3100 |
+| Order & Checkout API (Swagger) | http://localhost:3001/docs |
+| RabbitMQ management | http://localhost:15672 (guest / guest) |
 
 Other commands: `make help`.
 
@@ -86,7 +99,8 @@ Other commands: `make help`.
 
 ```text
 observability/     OpenTelemetry Collector, Tempo, Prometheus, Loki and Grafana (as code)
-order-checkout/    Order & Checkout service (phase 3)
+messaging/         RabbitMQ broker
+order-checkout/    Order & Checkout service (NestJS)
 ai-service/        AI Service (phase 4)
 scripts/           smoke test of the telemetry pipeline
 docs/              roadmap and architecture decision records
@@ -96,7 +110,9 @@ docs/              roadmap and architecture decision records
 
 - [Roadmap](docs/roadmap.md): phases, exit criteria, AI cost protection and deploy plan.
 - [Architecture decision records](docs/adr): why a monolith plus satellite services, why one
-  repository, why a collector in front of the backends, why metrics from traces.
+  repository, why a collector in front of the backends, why metrics from traces, how the order
+  saga and the outbox work.
+- [Order & Checkout](order-checkout/README.md): order flow, reliability, API, events and tests.
 - [Observability stack](observability/README.md): signals, dashboards and how to instrument a new
   service.
 
