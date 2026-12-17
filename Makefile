@@ -1,12 +1,14 @@
-.PHONY: help up down logs ps smoke validate clean
+.PHONY: help up down logs ps smoke validate clean test
 
 help: ## List the available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-10s %s\n", $$1, $$2}'
 
-up: ## Start the platform (observability stack for now)
+up: ## Start the platform: observability, RabbitMQ and Order & Checkout
 	docker compose up -d
 	@echo "Grafana:    http://localhost:3000"
 	@echo "OTLP:       grpc localhost:4317, http localhost:4318"
+	@echo "RabbitMQ:   http://localhost:15672 (guest / guest)"
+	@echo "Orders API: http://localhost:3001/docs"
 
 down: ## Stop the platform and keep the data
 	docker compose down
@@ -29,3 +31,6 @@ validate: ## Check the compose, collector and Prometheus configuration files
 
 smoke: ## Send a trace, a log and a metric and check that each backend stores it
 	python3 scripts/smoke_test.py
+
+test: ## Run the Order & Checkout tests (unit and integration; needs Docker)
+	cd order-checkout && npm test && npm run test:integration
