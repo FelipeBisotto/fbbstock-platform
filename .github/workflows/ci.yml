@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  observability:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate configuration
+        run: make validate
+      - name: Start the stack
+        run: docker compose up -d --wait --wait-timeout 180
+      - name: Smoke test the telemetry pipeline
+        run: make smoke
+      - name: Dashboard is provisioned
+        run: curl --fail --silent http://localhost:3000/api/dashboards/uid/fbbstock-service-overview > /dev/null
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v
