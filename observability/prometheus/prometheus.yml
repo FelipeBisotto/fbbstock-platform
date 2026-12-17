@@ -12,7 +12,7 @@ otlp:
   keep_identifying_resource_attributes: true
 
 # Application metrics arrive by push (OTLP from the collector, remote write from Tempo).
-# The scrapes below only watch the observability stack itself.
+# The scrapes below watch the observability stack itself and the message broker.
 scrape_configs:
   - job_name: prometheus
     static_configs:
@@ -26,3 +26,11 @@ scrape_configs:
   - job_name: loki
     static_configs:
       - targets: [loki:3100]
+  # Queue depth per queue (backlog, retries, dead letters). Only up when the broker runs,
+  # i.e. with the root compose file; with the observability stack alone this target is down.
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics]
+    static_configs:
+      - targets: [rabbitmq:15692]
