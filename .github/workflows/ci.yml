@@ -10,6 +10,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  order-checkout:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: order-checkout
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: order-checkout/package-lock.json
+      - run: npm ci
+      - name: Lint and format
+        run: npm run lint && npm run format:check
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Integration tests (PostgreSQL and RabbitMQ in Testcontainers)
+        run: npm run test:integration
+      - name: Build the image
+        run: docker build -t fbbstock/order-checkout:ci .
+
   observability:
     runs-on: ubuntu-latest
     steps:
