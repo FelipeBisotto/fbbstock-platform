@@ -1,6 +1,7 @@
 # 0002. One repository for the new services
 
-**Status:** accepted
+**Status:** accepted; `ai-service/` was dropped by
+[ADR 0007](0007-close-the-scope-after-order-checkout.md)
 
 ## Context
 

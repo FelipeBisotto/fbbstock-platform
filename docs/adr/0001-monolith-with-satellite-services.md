@@ -1,6 +1,7 @@
 # 0001. Keep FbbStock as a monolith and add satellite services
 
-**Status:** accepted
+**Status:** accepted; the AI Service part is superseded by
+[ADR 0007](0007-close-the-scope-after-order-checkout.md)
 
 ## Context
 
