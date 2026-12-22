@@ -12,11 +12,13 @@ inventory management system. FbbStock stays a well structured monolith; this rep
 pieces that have a real reason to live apart from it:
 
 - **Observability**: one OpenTelemetry pipeline for every service, with traces, metrics and logs
-  linked to each other in Grafana. *(ready)*
+  linked to each other in Grafana.
 - **Order & Checkout**: orders that reserve stock through RabbitMQ, with an outbox, idempotency
-  and a saga with compensation. *(ready)*
-- **AI Service**: an LLM assistant that uses the FbbStock API as tools, with evals and cost
-  controls. *(planned)*
+  and a saga with compensation.
+
+**Status:** complete. The planned scope is delivered and tested; the platform is a portfolio
+project that runs locally with one command and is not deployed
+([ADR 0007](docs/adr/0007-close-the-scope-after-order-checkout.md)).
 
 ![Grafana service overview](docs/images/grafana-service-overview.png)
 
@@ -27,13 +29,11 @@ flowchart LR
     subgraph apps[Services]
         INV["FbbStock API<br/>(monolith, FastAPI)"]
         ORD["Order & Checkout<br/>(NestJS)"]
-        AI["AI Service<br/>(LLM, planned)"]
     end
-    AI -- "REST, user's token" --> INV
     ORD <-- "events" --> MQ[(RabbitMQ)]
     MQ <-- "events" --> INV
 
-    INV & ORD & AI -- "OTLP" --> COL[OpenTelemetry Collector]
+    INV & ORD -- "OTLP" --> COL[OpenTelemetry Collector]
     COL -- traces --> TEMPO[(Tempo)]
     COL -- metrics --> PROM[(Prometheus)]
     COL -- logs --> LOKI[(Loki)]
@@ -62,7 +62,7 @@ the HTTP request through the broker to the inventory and back. Details in
 
 ## Getting started
 
-Requirements: Docker with Compose and `make`. Everything here is open source and runs locally for
+Requirements: Docker with Compose, `make` and Python 3 (only for `make smoke`). Everything here is open source and runs locally for
 free.
 
 ```bash
@@ -101,20 +101,27 @@ Other commands: `make help`.
 observability/     OpenTelemetry Collector, Tempo, Prometheus, Loki and Grafana (as code)
 messaging/         RabbitMQ broker
 order-checkout/    Order & Checkout service (NestJS)
-ai-service/        AI Service (phase 4)
 scripts/           smoke test of the telemetry pipeline
-docs/              roadmap and architecture decision records
+docs/              roadmap, architecture decision records
 ```
 
 ## Documentation
 
-- [Roadmap](docs/roadmap.md): phases, exit criteria, AI cost protection and deploy plan.
+- [Roadmap](docs/roadmap.md): what each phase delivered, its exit criterion and what is out of scope.
 - [Architecture decision records](docs/adr): why a monolith plus satellite services, why one
   repository, why a collector in front of the backends, why metrics from traces, how the order
-  saga and the outbox work.
+  saga and the outbox work, why the scope is closed.
 - [Order & Checkout](order-checkout/README.md): order flow, reliability, API, events and tests.
+- [Order & Checkout requirements](order-checkout/docs/requirements.md): business rules and the
+  tests that verify them.
 - [Observability stack](observability/README.md): signals, dashboards and how to instrument a new
   service.
+- [Changelog](CHANGELOG.md)
+
+## Author
+
+Designed and built by **Felipe Bento Bisotto**: [GitHub](https://github.com/FelipeBisotto) ·
+[felipebisotto.com](https://felipebisotto.com)
 
 ## License
 

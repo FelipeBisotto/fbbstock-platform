@@ -1,19 +1,34 @@
 # Roadmap
 
-The platform grows in phases. A phase is done only when its exit criterion is met, and each one
-ends with working software, tests and docs.
+The platform grew in phases. A phase is done only when its exit criterion is met, and each one
+ended with working software, tests and docs. All planned phases are complete.
 
 | Phase | Scope | Exit criterion | Status |
 |---|---|---|---|
-| 1 | Study FbbStock end to end | The full flow of a stock movement can be explained, from the click to the database | in progress |
+| 1 | Inventory core: [FbbStock](https://github.com/FelipeBisotto/inventory-management-platform) 2.0 | Stock changes only through an auditable ledger, concurrent sales never oversell, every business rule has a test | done |
 | 2 | Shared observability stack, FbbStock instrumented | A request to FbbStock shows up as a trace in Grafana, with its logs and metrics | done |
 | 3 | Order & Checkout service | An order reserves stock, a failure releases it, duplicated messages change nothing, one trace crosses both services | done |
-| 4 | AI Service | The assistant answers and acts with approval, evals run in CI, cost and latency show in Grafana | planned |
-| 5 | Deploy | A public demo URL in each README, deployed by CI | planned |
+
+## Phase 1: inventory core
+
+- FastAPI, PostgreSQL and React, in the FbbStock repository, with its own
+  [requirements](https://github.com/FelipeBisotto/inventory-management-platform/blob/main/docs/requirements.md),
+  [architecture](https://github.com/FelipeBisotto/inventory-management-platform/blob/main/docs/architecture.md)
+  and [ADRs](https://github.com/FelipeBisotto/inventory-management-platform/tree/main/docs/adr).
+
+## Phase 2: observability
+
+See [observability/README.md](../observability/README.md),
+[ADR 0003](adr/0003-shared-observability-stack-behind-a-collector.md) and
+[ADR 0004](adr/0004-red-metrics-derived-from-traces.md).
+
+- One OpenTelemetry Collector in front of Tempo, Prometheus and Loki; Grafana provisioned as code.
+- Request rate, errors and latency derived from traces, so a new service needs no metric code.
+- A smoke test sends one trace, one log and one metric and checks each backend, in CI too.
 
 ## Phase 3: Order & Checkout
 
-Done. See [order-checkout/README.md](../order-checkout/README.md),
+See [order-checkout/README.md](../order-checkout/README.md),
 [ADR 0005](adr/0005-order-saga-with-choreography.md) and
 [ADR 0006](adr/0006-transactional-outbox-and-inbox.md).
 
@@ -26,46 +41,18 @@ Done. See [order-checkout/README.md](../order-checkout/README.md),
 - Trace context propagated through message headers: one trace covers HTTP, the queue and both
   databases. Order outcomes, time to confirm and queue depth are on the Grafana dashboard.
 - Unit tests and Testcontainers integration tests run in CI.
-- Follow-up: a k6 load test with p95 numbers in the README.
 
-## Phase 4: AI Service
+## Out of scope
 
-The AI Service replaces the rule based assistant of FbbStock with an LLM that calls the FbbStock
-API through tool calling. The current interpreter stays as the fallback
-(FbbStock [ADR 0006](https://github.com/FelipeBisotto/inventory-management-platform/blob/main/docs/adr/0006-rule-based-assistant-behind-an-interface.md)).
+Decided in [ADR 0007](adr/0007-close-the-scope-after-order-checkout.md):
 
-### Where the data comes from
+- **An LLM assistant.** FbbStock keeps its rule based assistant.
+- **A public deployment.** The platform runs locally with `make up`.
 
-The AI Service has no database and no direct access to PostgreSQL. It reads and changes data only
-through the FbbStock REST API, with the token of the user who is chatting, so it can never see or
-do more than that user can in the app. Actions that change stock need the user's confirmation.
+## Possible improvements
 
-### Cost protection
+Not planned, listed so the current limits are explicit:
 
-Whoever clones the repository does not get any API key: they bring their own, or run without the
-LLM. The risk of an unexpected bill exists only on the public demo, and these controls are
-requirements of phase 4:
-
-| Control | How |
-|---|---|
-| Key only in the environment | The LLM key lives in `.env` or the server's secret store, never in git; `.env.example` ships it empty |
-| Fallback without a key | With no key configured the rule based interpreter is used and the rest of the app works |
-| Spend limit at the provider | Monthly hard limit set in the provider's console |
-| Login required | Only authenticated users reach the AI Service |
-| Rate limit per user | Messages per minute and per day per account |
-| Token caps | Max input and output tokens per call, short conversation history |
-| Cheap model by default | The cheapest model that passes the evals; a larger one only by configuration |
-| Optional demo mode | Cached answers for the example questions on the public demo |
-| Visibility | Tokens and cost per request exported as metrics, with an alert on daily spend |
-
-## Phase 5: Deploy
-
-- One server with Docker Compose is enough for the demo; ECS with Terraform is the alternative.
-- HTTPS through a reverse proxy, secrets outside git, deploy from GitHub Actions, PostgreSQL
-  backups.
-- Grafana behind a login and only the reverse proxy exposed to the internet.
-
-## Open questions
-
-- AI Service language: TypeScript (core stack) or Python (same as FbbStock).
-- Deploy target: a single server or AWS with Terraform.
+- A load test (k6) with p95 numbers for placing and confirming orders.
+- Authentication on the order API.
+- A job that purges sent outbox rows and old inbox rows.

@@ -13,7 +13,7 @@ datasources and dashboards are provisioned, nothing is clicked together in the U
 
 ## What each signal gives you
 
-- **Traces**: every request with its SQL queries (and later its RabbitMQ hops), searchable with
+- **Traces**: every request with its SQL queries and RabbitMQ hops, searchable with
   TraceQL.
 - **Metrics**:
   - `traces_spanmetrics_*`: request rate, errors and latency histograms per service and route,
@@ -22,6 +22,7 @@ datasources and dashboards are provisioned, nothing is clicked together in the U
   - Application metrics sent by the services, such as `http_server_duration_milliseconds` and the
     FbbStock business counters `fbbstock_stock_movements_total`,
     `fbbstock_stock_movement_units_total` and `fbbstock_stock_movements_rejected_total`.
+  - Queue depth, scraped from RabbitMQ.
 - **Logs**: every log record, with `service_name` as a label and `trace_id` / `span_id` as
   structured metadata.
 
@@ -32,6 +33,8 @@ datasources and dashboards are provisioned, nothing is clicked together in the U
 - Golden signals: request rate, error rate, p95 and p99 latency, overall and per route, with
   exemplars that open the trace behind a point.
 - Business: units sold and restocked, sales rejected for lack of stock, movements per minute.
+- Orders and messaging: orders placed, confirmed and rejected, p95 time to confirm, messages
+  waiting per queue.
 - Logs of the selected services, with a link from each line to its trace.
 
 ## Instrumenting a new service
@@ -46,5 +49,5 @@ datasources and dashboards are provisioned, nothing is clicked together in the U
 ## Security note
 
 Grafana runs with anonymous admin access and every backend port is published, which is fine on a
-laptop only. The deploy phase puts Grafana behind a login and exposes only a reverse proxy
+laptop only. A deployment would have to put Grafana behind a login and expose only a reverse proxy
 ([ADR 0003](../docs/adr/0003-shared-observability-stack-behind-a-collector.md)).

@@ -65,6 +65,13 @@ Interactive docs at http://localhost:3001/docs (Swagger).
 
 Errors use one shape: `{"error": {"code": "order_rejected", "message": "..."}}`.
 
+| Status | Code                                | When                                                       |
+| ------ | ----------------------------------- | ---------------------------------------------------------- |
+| `400`  | `validation_error`                  | Invalid body, id or query (1 to 50 lines, 1 to 1000 units) |
+| `404`  | `not_found`                         | Unknown order or route                                     |
+| `409`  | `order_rejected`, `order_cancelled` | The order is in a state that cannot be cancelled           |
+| `422`  | `idempotency_key_reused`            | `Idempotency-Key` already used with another body           |
+
 ## Events
 
 Envelope `{id, type, version, occurred_at, data}` on the topic exchange `fbbstock.events`, with the
@@ -88,6 +95,16 @@ and the confirmation. Metrics: `fbbstock.orders.placed`, `fbbstock.orders.outcom
 `fbbstock.order.confirmation.duration`, `fbbstock.messages.handled`, `fbbstock.outbox.published`.
 They appear in the "Orders and messaging" row of the Grafana dashboard.
 
+## Testing
+
+| Suite       | What it covers                                                                                   | Numbers  |
+| ----------- | ------------------------------------------------------------------------------------------------ | -------- |
+| Unit        | Order state machine, event contracts, request hash, configuration, retry rules, error mapping    | 43 tests |
+| Integration | The whole service over HTTP with real PostgreSQL and RabbitMQ, the inventory's answers simulated | 9 tests  |
+
+Line coverage is 93%. Every business rule and the tests that verify it are listed in
+[docs/requirements.md](docs/requirements.md).
+
 ## Running it
 
 From the repository root, `make up` starts the service with its database, RabbitMQ and the
@@ -101,6 +118,7 @@ npm ci
 npm run build && npm start        # needs PostgreSQL on 5433 and RabbitMQ on 5672
 npm test                          # unit tests
 npm run test:integration          # PostgreSQL and RabbitMQ in Testcontainers (needs Docker)
+npm run test:all                  # both, with coverage
 npm run lint && npm run typecheck
 ```
 
@@ -124,6 +142,7 @@ src/database/     data source, migrations, row locks
 src/common/       errors and their HTTP mapping, metrics, route naming for traces
 src/health/       liveness and readiness
 src/telemetry.ts  OpenTelemetry SDK, loaded before the app (node -r)
-test/unit/        state machine, contracts, config, consumer retry rules
+test/unit/        state machine, contracts, config, consumer retry rules, error mapping
 test/integration/ the whole service against real PostgreSQL and RabbitMQ
+docs/             requirements, business rules and traceability to tests
 ```

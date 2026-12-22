@@ -1,6 +1,7 @@
 # 0003. Shared observability stack behind an OpenTelemetry Collector
 
-**Status:** accepted
+**Status:** accepted; the AI Service and the public deploy it mentions were dropped by
+[ADR 0007](0007-close-the-scope-after-order-checkout.md)
 
 ## Context
 
