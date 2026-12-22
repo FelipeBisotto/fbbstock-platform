@@ -1,7 +1,7 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
-import { DomainExceptionFilter } from './common/domain-exception.filter';
+import { ApiExceptionFilter } from './common/api-exception.filter';
 import { HttpRouteInterceptor } from './common/http-route.interceptor';
 
 /** HTTP setup shared by main.ts and the integration tests. */
@@ -10,7 +10,7 @@ export function configureApp(app: INestApplication): INestApplication {
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
-  app.useGlobalFilters(new DomainExceptionFilter());
+  app.useGlobalFilters(new ApiExceptionFilter());
   app.useGlobalInterceptors(new HttpRouteInterceptor());
   app.enableShutdownHooks();
   const document = SwaggerModule.createDocument(

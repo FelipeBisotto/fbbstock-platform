@@ -1,4 +1,4 @@
-/** Domain errors, mapped to HTTP responses in one place (DomainExceptionFilter). */
+/** Domain errors, mapped to HTTP responses in one place (ApiExceptionFilter). */
 export class DomainError extends Error {
   constructor(
     readonly code: string,
