@@ -113,7 +113,8 @@ describe('order flow', () => {
   });
 
   it('rejects an invalid request body', async () => {
-    await placeOrder([]).expect(400);
+    const empty = await placeOrder([]).expect(400);
+    expect(empty.body.error.code).toBe('validation_error');
     await placeOrder([{ productId: 1, quantity: 0 }]).expect(400);
   });
 
